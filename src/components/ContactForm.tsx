@@ -1,35 +1,16 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-
-type Fields = {
-  name: string;
-  email: string;
-  phone: string;
-  message: string;
-};
-
-type Errors = Partial<Record<keyof Fields, string>>;
+import { useState, useTransition, type FormEvent } from "react";
+import { submitInquiry } from "@/app/actions";
+import {
+  MESSAGE_MAX,
+  NAME_MAX,
+  validateInquiry,
+  type InquiryErrors as Errors,
+  type InquiryFields as Fields,
+} from "@/lib/inquiry";
 
 const EMPTY: Fields = { name: "", email: "", phone: "", message: "" };
-const MESSAGE_MAX = 1000;
-
-function validate(values: Fields): Errors {
-  const errors: Errors = {};
-  if (!values.name.trim()) errors.name = "이름을 입력해 주세요.";
-  if (!values.email.trim()) {
-    errors.email = "이메일을 입력해 주세요.";
-  } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) {
-    errors.email = "올바른 이메일 형식이 아닙니다.";
-  }
-  if (!values.phone.trim()) {
-    errors.phone = "전화번호를 입력해 주세요.";
-  } else if (!/^0\d{1,2}-?\d{3,4}-?\d{4}$/.test(values.phone.trim())) {
-    errors.phone = "올바른 전화번호 형식이 아닙니다. (예: 010-1234-5678)";
-  }
-  if (!values.message.trim()) errors.message = "문의 내용을 입력해 주세요.";
-  return errors;
-}
 
 function formatPhone(raw: string) {
   const d = raw.replace(/\D/g, "").slice(0, 11);
@@ -60,23 +41,40 @@ export default function ContactForm() {
   const [values, setValues] = useState<Fields>(EMPTY);
   const [errors, setErrors] = useState<Errors>({});
   const [submitted, setSubmitted] = useState(false);
+  const [serverError, setServerError] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
 
   function update<K extends keyof Fields>(key: K, value: string) {
     setValues((v) => ({ ...v, [key]: value }));
     if (errors[key]) setErrors((e) => ({ ...e, [key]: undefined }));
   }
 
-  function handleSubmit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const next = validate(values);
+  function showErrors(next: Errors) {
     setErrors(next);
     const firstError = Object.keys(next)[0];
-    if (firstError) {
-      document.getElementById(`contact-${firstError}`)?.focus();
-      return;
-    }
-    // 백엔드 연동 전: 화면에만 완료 상태를 표시합니다.
-    setSubmitted(true);
+    if (firstError) document.getElementById(`contact-${firstError}`)?.focus();
+    return !!firstError;
+  }
+
+  function handleSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (isPending) return;
+    setServerError(null);
+    if (showErrors(validateInquiry(values))) return;
+
+    startTransition(async () => {
+      try {
+        const result = await submitInquiry(values);
+        if (result.ok) {
+          setSubmitted(true);
+          return;
+        }
+        if (result.errors) showErrors(result.errors);
+        if (result.message) setServerError(result.message);
+      } catch {
+        setServerError("네트워크 오류로 접수하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+      }
+    });
   }
 
   if (submitted) {
@@ -121,6 +119,7 @@ export default function ContactForm() {
             name="name"
             type="text"
             autoComplete="name"
+            maxLength={NAME_MAX}
             placeholder="홍길동"
             value={values.name}
             onChange={(e) => update("name", e.target.value)}
@@ -182,11 +181,22 @@ export default function ContactForm() {
         />
       </Field>
 
+      {serverError && (
+        <p
+          role="alert"
+          className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-600 dark:bg-red-950/40 dark:text-red-400"
+        >
+          {serverError}
+        </p>
+      )}
+
       <button
         type="submit"
-        className="h-12 rounded-lg bg-zinc-900 text-base font-semibold text-white transition hover:bg-zinc-700 active:scale-[0.99] dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-200"
+        disabled={isPending}
+        aria-busy={isPending}
+        className="h-12 rounded-lg bg-zinc-900 text-base font-semibold text-white transition hover:bg-zinc-700 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-200"
       >
-        문의하기
+        {isPending ? "접수 중…" : "문의하기"}
       </button>
     </form>
   );
