@@ -5,7 +5,7 @@ const dateTime = new Intl.DateTimeFormat("ko-KR", {
   day: "2-digit",
   hour: "2-digit",
   minute: "2-digit",
-  hour12: false,
+  hourCycle: "h23", // hour12:false 는 일부 브라우저에서 자정을 24시로 표시
 });
 
 export function formatDateTime(date: Date) {

@@ -13,12 +13,24 @@ function inputClass(hasError: boolean) {
 
 export default function EditForm({ id, initial }: { id: number; initial: InquiryFields }) {
   const [state, action, pending] = useActionState(updateInquiry.bind(null, id), undefined);
-  const [messageLength, setMessageLength] = useState(initial.message.length);
+  // 입력값을 state로 들고 있어서 저장 후 React가 폼을 초기화해도
+  // 입력한 내용이 예전 값으로 돌아가지 않습니다.
+  const [values, setValues] = useState<InquiryFields>(initial);
+  // 마지막 저장 이후 고친 내용이 있으면 "저장되었습니다"를 숨김
+  const [dirty, setDirty] = useState(false);
   const errors = state && !state.ok ? state.errors ?? {} : {};
+
+  function update<K extends keyof InquiryFields>(key: K, value: string) {
+    setValues((v) => ({ ...v, [key]: value }));
+    setDirty(true);
+  }
 
   return (
     <form
-      action={action}
+      action={(formData) => {
+        setDirty(false);
+        return action(formData);
+      }}
       noValidate
       className="flex flex-col gap-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8"
     >
@@ -27,7 +39,8 @@ export default function EditForm({ id, initial }: { id: number; initial: Inquiry
           <input
             id="edit-name"
             name="name"
-            defaultValue={initial.name}
+            value={values.name}
+            onChange={(e) => update("name", e.target.value)}
             maxLength={NAME_MAX}
             aria-invalid={!!errors.name}
             className={inputClass(!!errors.name)}
@@ -38,7 +51,8 @@ export default function EditForm({ id, initial }: { id: number; initial: Inquiry
             id="edit-phone"
             name="phone"
             type="tel"
-            defaultValue={initial.phone}
+            value={values.phone}
+            onChange={(e) => update("phone", e.target.value)}
             aria-invalid={!!errors.phone}
             className={inputClass(!!errors.phone)}
           />
@@ -49,7 +63,8 @@ export default function EditForm({ id, initial }: { id: number; initial: Inquiry
           id="edit-email"
           name="email"
           type="email"
-          defaultValue={initial.email}
+          value={values.email}
+          onChange={(e) => update("email", e.target.value)}
           aria-invalid={!!errors.email}
           className={inputClass(!!errors.email)}
         />
@@ -58,15 +73,15 @@ export default function EditForm({ id, initial }: { id: number; initial: Inquiry
         id="edit-message"
         label="문의 내용"
         error={errors.message}
-        hint={`${messageLength} / ${MESSAGE_MAX}`}
+        hint={`${values.message.length} / ${MESSAGE_MAX}`}
       >
         <textarea
           id="edit-message"
           name="message"
           rows={8}
           maxLength={MESSAGE_MAX}
-          defaultValue={initial.message}
-          onChange={(e) => setMessageLength(e.target.value.length)}
+          value={values.message}
+          onChange={(e) => update("message", e.target.value)}
           aria-invalid={!!errors.message}
           className={`${inputClass(!!errors.message)} resize-y`}
         />
@@ -74,7 +89,7 @@ export default function EditForm({ id, initial }: { id: number; initial: Inquiry
 
       <div className="flex flex-wrap items-center justify-end gap-4">
         <p role="status" aria-live="polite" className="text-sm">
-          {state?.ok && <span className="text-emerald-600">저장되었습니다.</span>}
+          {state?.ok && !dirty && <span className="text-emerald-600">저장되었습니다.</span>}
           {state && !state.ok && state.message && (
             <span className="text-red-600">{state.message}</span>
           )}

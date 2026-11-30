@@ -1,6 +1,7 @@
 "use server";
 
 import { eq } from "drizzle-orm";
+import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { db, inquiries } from "@/db";
 import { validateInquiry, type InquiryErrors, type InquiryFields } from "@/lib/inquiry";
@@ -51,6 +52,8 @@ export async function updateInquiry(
       .where(eq(inquiries.id, inquiryId))
       .returning({ id: inquiries.id });
     if (updated.length === 0) return { ok: false, message: "이미 삭제된 문의입니다." };
+    // 제목 등 서버에서 그린 부분도 새 값으로 다시 그림
+    refresh();
     return { ok: true, savedAt: Date.now() };
   } catch (err) {
     console.error("[updateInquiry] failed", err);
