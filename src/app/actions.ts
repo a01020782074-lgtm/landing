@@ -1,6 +1,8 @@
 "use server";
 
+import { after } from "next/server";
 import { db, inquiries } from "@/db";
+import { notifyNewInquiry } from "@/lib/notify";
 import { validateInquiry, type InquiryErrors, type InquiryFields } from "@/lib/inquiry";
 
 export type SubmitInquiryResult =
@@ -22,12 +24,22 @@ export async function submitInquiry(input: unknown): Promise<SubmitInquiryResult
   if (Object.keys(errors).length > 0) return { ok: false, errors };
 
   try {
-    await db.insert(inquiries).values({
-      name: values.name.trim(),
-      email: values.email.trim(),
-      phone: values.phone.trim(),
-      message: values.message.trim(),
-    });
+    const [saved] = await db
+      .insert(inquiries)
+      .values({
+        name: values.name.trim(),
+        email: values.email.trim(),
+        phone: values.phone.trim(),
+        message: values.message.trim(),
+      })
+      .returning();
+
+    // 응답을 먼저 돌려준 뒤 알림 메일을 보냅니다. 메일이 실패해도 접수는 성공으로 처리합니다.
+    after(() =>
+      notifyNewInquiry(saved).catch((err) =>
+        console.error("[submitInquiry] notification email failed", err),
+      ),
+    );
     return { ok: true };
   } catch (err) {
     console.error("[submitInquiry] insert failed", err);
