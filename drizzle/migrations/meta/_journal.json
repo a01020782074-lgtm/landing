@@ -8,6 +8,13 @@
       "when": 1795436604734,
       "tag": "0000_first_magus",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796639694395,
+      "tag": "0001_flat_marauders",
+      "breakpoints": true
     }
   ]
 }

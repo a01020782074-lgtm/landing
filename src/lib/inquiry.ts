@@ -40,3 +40,6 @@ export function validateInquiry(values: InquiryFields): InquiryErrors {
 
   return errors;
 }
+
+// 관리자 메모 (inquiry_notes.body)
+export const NOTE_MAX = 1000;
